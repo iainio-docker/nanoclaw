@@ -62,3 +62,15 @@ systemctl --user restart nanoclaw
 ## Container Build Cache
 
 The container buildkit caches the build context aggressively. `--no-cache` alone does NOT invalidate COPY steps — the builder's volume retains stale files. To force a truly clean rebuild, prune the builder then re-run `./container/build.sh`.
+
+## Container Lifecycle & Hot-patching
+
+NanoClaw runs **long-lived containers** (not per-message). A container compiles the TypeScript **once at startup** into `/tmp/dist/` and keeps that compiled code for the session's lifetime. The source at `container/agent-runner/src/` is also mirrored to `data/sessions/<group>/agent-runner-src/` and mounted into the container at `/app/src`.
+
+**When patching agent-runner source code, you must:**
+1. Update `container/agent-runner/src/<file>.ts` (canonical source)
+2. Copy the change to `data/sessions/<group>/agent-runner-src/<file>.ts` (mounted source)
+3. Rebuild the image: `./container/build.sh`
+4. Kill any running container: `docker kill $(docker ps --filter name=nanoclaw --format '{{.Names}}')`
+
+The next message will spawn a fresh container that recompiles from the updated source. Skipping step 4 means the running container keeps using its old compiled code indefinitely.
