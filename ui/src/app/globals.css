@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+@layer utilities {
+  .glass {
+    @apply backdrop-blur-md border border-white/10 rounded-xl;
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .glass-heavy {
+    @apply backdrop-blur-xl border border-white/15 rounded-2xl;
+    background: rgba(255, 255, 255, 0.08);
+  }
+}
