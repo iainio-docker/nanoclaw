@@ -1,1 +1,0 @@
-self.__REACT_LOADABLE_MANIFEST='{"components/background/VantaBackground.tsx -> three":{"id":7548,"files":["static/chunks/b536a0f1.e8f58607f68c85b7.js"]},"components/background/VantaBackground.tsx -> vanta/dist/vanta.net.min":{"id":5841,"files":["static/chunks/841.e697a3f9b6c63107.js"]}}';
