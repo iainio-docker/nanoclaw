@@ -53,6 +53,7 @@ import { startSchedulerLoop } from './task-scheduler.js';
 import { Channel, NewMessage, RegisteredGroup } from './types.js';
 import { logger } from './logger.js';
 import { startBridge } from './api.js';
+import { nanoclawEvents } from './events.js';
 
 // Re-export for backwards compatibility during refactor
 export { escapeXml, formatMessages } from './router.js';
@@ -161,6 +162,18 @@ async function processGroupMessages(chatJid: string): Promise<boolean> {
   );
 
   if (missedMessages.length === 0) return true;
+
+  // Emit message:new events for UI
+  for (const msg of missedMessages) {
+    if (!msg.is_from_me) {
+      nanoclawEvents.emit('event', {
+        type: 'message:new',
+        group: group.name,
+        from: msg.sender ?? 'unknown',
+        preview: msg.content.slice(0, 80),
+      });
+    }
+  }
 
   // For non-main groups, check if trigger is required and present
   if (!isMainGroup && group.requiresTrigger !== false) {
@@ -299,9 +312,23 @@ async function runAgent(
           sessions[group.folder] = output.newSessionId;
           setSession(group.folder, output.newSessionId);
         }
+        if (output.result) {
+          const chunk =
+            typeof output.result === 'string'
+              ? output.result
+              : JSON.stringify(output.result);
+          nanoclawEvents.emit('event', {
+            type: 'container:output',
+            group: group.name,
+            chunk: chunk.slice(0, 500),
+            sessionId: sessions[group.folder],
+          });
+        }
         await onOutput(output);
       }
     : undefined;
+
+  const startTime = Date.now();
 
   try {
     const output = await runContainerAgent(
@@ -314,10 +341,23 @@ async function runAgent(
         isMain,
         assistantName: ASSISTANT_NAME,
       },
-      (proc, containerName) =>
-        queue.registerProcess(chatJid, proc, containerName, group.folder),
+      (proc, containerName) => {
+        nanoclawEvents.emit('event', {
+          type: 'container:spawned',
+          group: group.name,
+          containerName,
+        });
+        queue.registerProcess(chatJid, proc, containerName, group.folder);
+      },
       wrappedOnOutput,
     );
+
+    nanoclawEvents.emit('event', {
+      type: 'container:complete',
+      group: group.name,
+      status: output.status,
+      durationMs: Date.now() - startTime,
+    });
 
     if (output.newSessionId) {
       sessions[group.folder] = output.newSessionId;
@@ -334,6 +374,12 @@ async function runAgent(
 
     return 'success';
   } catch (err) {
+    nanoclawEvents.emit('event', {
+      type: 'container:complete',
+      group: group.name,
+      status: 'error',
+      durationMs: Date.now() - startTime,
+    });
     logger.error({ group: group.name, err }, 'Agent error');
     return 'error';
   }

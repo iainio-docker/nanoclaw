@@ -18,6 +18,7 @@ import {
 } from './db.js';
 import { GroupQueue } from './group-queue.js';
 import { resolveGroupFolderPath } from './group-folder.js';
+import { nanoclawEvents } from './events.js';
 import { logger } from './logger.js';
 import { RegisteredGroup, ScheduledTask } from './types.js';
 
@@ -107,6 +108,12 @@ async function runTask(
     { taskId: task.id, group: task.group_folder },
     'Running scheduled task',
   );
+
+  nanoclawEvents.emit('event', {
+    type: 'task:triggered',
+    taskId: task.id,
+    group: task.group_folder,
+  });
 
   const groups = deps.registeredGroups();
   const group = Object.values(groups).find(
@@ -235,6 +242,12 @@ async function runTask(
       ? result.slice(0, 200)
       : 'Completed';
   updateTaskAfterRun(task.id, nextRun, resultSummary);
+
+  nanoclawEvents.emit('event', {
+    type: 'task:completed',
+    taskId: task.id,
+    result: resultSummary,
+  });
 }
 
 let schedulerRunning = false;
