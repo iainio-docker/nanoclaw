@@ -20,8 +20,10 @@ export function AgentTile({ folder = '', name = 'Agent', status = 'idle', onClic
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
       onClick={onClick}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick?.() } }}
       className="relative flex flex-col gap-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 p-3 text-left transition-colors cursor-pointer w-full"
       role="button"
+      tabIndex={0}
       aria-label={`${name} agent, status: ${status}`}
     >
       <div className="flex items-center justify-between">

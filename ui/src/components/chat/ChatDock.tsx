@@ -3,7 +3,7 @@
 import { useRef, useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useUIStore, type ChatMessage } from '@/store/ui-store'
-import { streamChat } from '@/lib/api-client'
+import { sendChat } from '@/lib/api-client'
 
 function MessageBubble({ msg }: { msg: ChatMessage }) {
   const isUser = msg.role === 'user'
@@ -42,6 +42,7 @@ export function ChatDock() {
   const appendStreamToken = useUIStore((s) => s.appendStreamToken)
   const finalizeStream = useUIStore((s) => s.finalizeStream)
   const streamingContent = useUIStore((s) => s.streamingContent)
+  const applyPatch = useUIStore((s) => s.applyPatch)
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
@@ -72,11 +73,14 @@ export function ChatDock() {
     addChatMessage({ id: assistantMsgId, role: 'assistant', content: '', streaming: true, timestamp: Date.now() })
 
     try {
-      for await (const token of streamChat({ message: text })) {
-        appendStreamToken(token)
+      const data = await sendChat({ message: text })
+      appendStreamToken(data.response)
+      // Apply any UI patches the intent classifier returned
+      if (data.patches) {
+        for (const patch of data.patches) applyPatch(patch)
       }
     } catch (err) {
-      appendStreamToken(`\n\n[Error: ${err instanceof Error ? err.message : 'unknown'}]`)
+      appendStreamToken(`[Error: ${err instanceof Error ? err.message : 'unknown'}]`)
     } finally {
       finalizeStream(assistantMsgId)
       setSending(false)

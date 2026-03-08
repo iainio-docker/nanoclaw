@@ -1,31 +1,46 @@
+import type { UIPatch } from '@/schemas/ui-protocol'
+import type { BridgeState } from '@/store/ui-store'
+
 export interface ChatRequestBody {
   message: string
   uiStateSummary?: string
 }
 
+export interface ChatResponse {
+  response: string
+  intent?: string
+  patches?: UIPatch[]
+}
+
 /**
- * Streams chat response tokens from the bridge.
- * Yields each text token as a string; the bridge responds with newline-delimited JSON.
+ * Sends a chat message and returns the full response.
+ * The Next.js API route handles intent classification + Sonnet/Haiku routing.
  */
-export async function* streamChat(body: ChatRequestBody): AsyncGenerator<string> {
-  const res = await fetch('/bridge/chat', {
+export async function sendChat(body: ChatRequestBody): Promise<ChatResponse> {
+  const res = await fetch('/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
+  if (!res.ok) throw new Error(`Chat error: ${res.status} ${res.statusText}`)
+  return res.json() as Promise<ChatResponse>
+}
 
-  if (!res.ok) {
-    throw new Error(`Bridge error: ${res.status} ${res.statusText}`)
-  }
-
-  // Bridge returns JSON: { response: string }
-  const data = await res.json() as { response?: string; error?: string }
-  if (data.error) throw new Error(data.error)
+/**
+ * Generator wrapper for streaming UX — yields response as a single chunk
+ * once the API responds. (True SSE streaming can be layered on later.)
+ */
+export async function* streamChat(body: ChatRequestBody): AsyncGenerator<string> {
+  const data = await sendChat(body)
   if (data.response) yield data.response
 }
 
-export async function fetchBridgeState(): Promise<unknown> {
-  const res = await fetch('/bridge/state')
-  if (!res.ok) throw new Error(`State fetch failed: ${res.status}`)
-  return res.json()
+export async function fetchBridgeState(): Promise<BridgeState | null> {
+  try {
+    const res = await fetch('/bridge/state', { cache: 'no-store' })
+    if (!res.ok) return null
+    return res.json() as Promise<BridgeState>
+  } catch {
+    return null
+  }
 }
